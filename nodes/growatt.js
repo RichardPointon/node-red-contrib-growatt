@@ -1,73 +1,145 @@
 module.exports = function(RED) {
-  const api = require('growatt')
+  const api = require('growatt');
 
-  async function pullData(node, config, send, done) {
-    // Create new API object and login
-    const growatt = new api({});
-    node.log(node.confignode.username)
-    let login = await growatt.login(node.confignode.username,node.confignode.password).catch(e => {
-      if (done) {
-        done(e);
-      }
-    });
+  function GrowattNode(config) {
+    RED.nodes.createNode(this, config);
+    const node = this;
+    node.confignode = RED.nodes.getNode(config.confignode);
 
-    if (login === undefined) {
-      // login failed
+    if (!node.confignode) {
+      node.log("No configuration found.");
       return;
     }
 
-    // Get data of all plants
-    let options = {
-      plantData: config.optionplantdata,
-      deviceData: config.optiondevicedata,
-      weather: config.optionweather,
-      totalData: config.optiontotaldata,
-      statusData: config.optionstatusdata,
-      deviceType: config.optiondevicetyp,
-      historyLast: config.optionhistorylast,
-      historyAll: config.optionhistoryall
-    }
-    if (config.optionplantid !== "") {
-      options.plantId = config.optionplantid;
-    }
-    await growatt.getAllPlantData(options)
-    .then((getAllPlantData)=> {
-      // Send data as message
-      const msg = {
-          "_msgid": RED.util.generateId(),
-          "payload": getAllPlantData
+    // Keep the API client and its session for this node's lifetime.
+    const growatt = new api({});
+    const maxRetries = 2;
+    const retryDelayMs = 1000;
+    let loginPromise;
+    let authenticated = false;
+    const activeRequests = new Set();
+
+    async function ensureLogin() {
+      if (authenticated) {
+        return;
       }
-      send(msg);
-    })
-    .catch(e => {
-      done(e);
-    })
-    .finally(async ()=> {
-      // Logout
-      let logout = await growatt.logout().catch(e => {
-        node.error(e);
-      });
+
+      if (!loginPromise) {
+        loginPromise = growatt.login(node.confignode.username, node.confignode.password)
+          .then(result => {
+            authenticated = true;
+            node.log('Growatt login succeeded for user: ' + node.confignode.username);
+            return result;
+          })
+          .finally(() => {
+            loginPromise = undefined;
+          });
+      }
+
+      await loginPromise;
+    }
+
+    function getOptions() {
+      const options = {
+        plantData: config.optionplantdata,
+        deviceData: config.optiondevicedata,
+        weather: config.optionweather,
+        totalData: config.optiontotaldata,
+        statusData: config.optionstatusdata,
+        deviceType: config.optiondevicetyp,
+        historyLast: config.optionhistorylast,
+        historyAll: config.optionhistoryall
+      };
+
+      if (config.optionplantid !== "") {
+        options.plantId = config.optionplantid;
+      }
+
+      return options;
+    }
+
+    function isAuthenticationError(error) {
+      const status = error && error.response && error.response.status;
+      if (status === 401 || status === 403) {
+        return true;
+      }
+
+      // The Growatt library reports redirected unauthenticated requests with
+      // an errorMess path. Also recognize explicit auth/session messages from
+      // the server, while leaving unrelated API and network errors alone.
+      const responseData = error && error.response && error.response.data;
+      const message = [
+        error && error.message,
+        typeof responseData === 'string' ? responseData : JSON.stringify(responseData || '')
+      ].join(' ');
+
+      return /errorMess|unauthori[sz]ed|authentication required|not authenticated|session[^.\n]*(expired|invalid)|(?:expired|invalid)[^.\n]*session|please\s+log\s*in/i.test(message);
+    }
+
+    async function pullData(send, done) {
+      try {
+        await ensureLogin();
+
+        let data;
+        for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+          try {
+            data = await growatt.getAllPlantData(getOptions());
+            break;
+          } catch (error) {
+            if (attempt === maxRetries) {
+              throw error;
+            }
+
+            if (!isAuthenticationError(error)) {
+              throw error;
+            }
+
+            // A failed request may mean the server-side session has expired.
+            // Re-authenticate only for errors identified as authentication
+            // failures, then retry the request.
+            authenticated = false;
+            growatt.connected = false;
+            await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+            await ensureLogin();
+          }
+        }
+
+        send({
+          _msgid: RED.util.generateId(),
+          payload: data
+        });
+        if (done) {
+          done();
+        }
+      } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        if (done) {
+          node.warn(`Growatt request failed: ${message}`);
+          done(error);
+        } else {
+          node.error(error);
+        }
+      }
+    }
+
+    node.on('input', function(msg, send, done) {
+      const request = pullData(send, done);
+      activeRequests.add(request);
+      request.finally(() => activeRequests.delete(request));
+    });
+
+    node.on('close', function(removed, done) {
+      // Let active inputs finish before logging out during node shutdown.
+      Promise.allSettled([...activeRequests])
+        .then(() => authenticated ? growatt.logout() : undefined)
+        .catch(error => node.error(error))
+        .finally(() => {
+          if (done) {
+            done();
+          }
+        });
     });
   }
 
-  function GrowattNode(config) {
-    RED.nodes.createNode(this,config);
-    const node = this;
-
-    // Retrieve the config node
-    node.confignode = RED.nodes.getNode(config.confignode);
-    if (node.confignode == undefined) {
-      node.log("No configuration found.");
-    }
-
-    // Act on incomming messages
-    node.on('input', function(msg, send, done) {
-      if (node.confignode != undefined) {
-        pullData(node, config, send, done);
-      }
-    })
-  }
-
-  RED.nodes.registerType("growatt",GrowattNode);
-
-}
+  RED.nodes.registerType("growatt", GrowattNode);
+};
