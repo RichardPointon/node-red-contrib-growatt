@@ -35,7 +35,7 @@ If you are upgrading from version 1.1.2 then you will need to remove the old ver
 and restart Node Red.
 
 ## Version History
-Version 1.2.0:
+Version 1.2.2:
 - Refactored the growatt login to only call when needed
 
 Version 1.1.3:
