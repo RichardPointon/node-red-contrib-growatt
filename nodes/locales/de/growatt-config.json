@@ -2,6 +2,7 @@
     "growatt" : {
         "label" : {
           "name": "Name",
+          "server": "Server",
           "username": "Benutzer",
           "password": "Paswort"
         }
