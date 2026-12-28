@@ -11,7 +11,6 @@ module.exports = function(RED) {
       return;
     }
 
-    // Keep the API client and its session for this node's lifetime.
     let growatt = undefined;
     let serverUrl = undefined;
     const maxRetries = 2;
