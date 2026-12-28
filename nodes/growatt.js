@@ -12,14 +12,31 @@ module.exports = function(RED) {
     }
 
     // Keep the API client and its session for this node's lifetime.
-    const growatt = new api({});
+    let growatt = undefined;
+    let serverUrl = undefined;
     const maxRetries = 2;
     const retryDelayMs = 1000;
     let loginPromise;
     let authenticated = false;
     const activeRequests = new Set();
 
+    async function ensureAPI() {
+      const host = node.confignode.server || "server.growatt.com";
+      node.log("Growatt server: " + host);
+      const url = "https://" + host;
+
+      if (growatt !== undefined && serverUrl === url) {
+        return;
+      }
+
+      growatt = new api({server: url});
+      serverUrl = url;
+    }
+
     async function ensureLogin() {
+      
+      ensureAPI();
+
       if (authenticated) {
         return;
       }
