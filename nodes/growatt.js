@@ -19,10 +19,15 @@ module.exports = function(RED) {
     let authenticated = false;
     const activeRequests = new Set();
 
+    function normalizeServer(server) {
+       const value = (server || "server.growatt.com").trim();
+        return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+    }
+
     async function ensureAPI() {
-      const host = node.confignode.server || "server.growatt.com";
-      node.log("Growatt server: " + host);
-      const url = "https://" + host;
+
+      const url = normalizeServer(node.confignode.server);
+      node.log("Growatt server: " + url);
 
       if (growatt !== undefined && serverUrl === url) {
         return;
