@@ -14,6 +14,11 @@
     outputs: 0,
     outputLabels: [],
     icon: "font-awesome/fa-mobile",
+    oneditprepare: function() {
+      if (!this.server) {
+        $("#node-config-input-server").val("server.growatt.com");
+      }
+    },
     label: function() {
         return this.name || "Growatt config";
     }
