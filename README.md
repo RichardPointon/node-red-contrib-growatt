@@ -35,7 +35,7 @@ If you are upgrading from version 1.1.2 then you will need to remove the old ver
 and restart Node Red.
 
 ## Version History
-Version 1.3.1:
+Version 1.3.2:
 - Allow the Growatt server to be configured
 
 Version 1.2.2:
