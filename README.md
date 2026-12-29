@@ -10,7 +10,7 @@ You can install the growatt node through the Node-RED library. Search for 'node-
 
 ## Usage
 
-After creating a 'Growatt' node, create at least one config node for the credentials you use to login with your ShinePhone app or on https://server.growatt.com. The config node can be reused on several 'Growatt' nodes.
+After creating a 'Growatt' node, create at least one config node for the credentials you use to login with your ShinePhone app or on https://server.growatt.com. The config node can be reused on several 'Growatt' nodes. Set the server in the config node to the Growatt server for your account. You can enter a hostname such as `server.growatt.com` or a full URL such as `https://server.growatt.com`.
 
 As soon as a message arrives at the input of the node, the Growatt API call will be performed. The API result will be sent as a new message via the output.
 
@@ -35,7 +35,7 @@ If you are upgrading from version 1.1.2 then you will need to remove the old ver
 and restart Node Red.
 
 ## Version History
-Version 1.3.0:
+Version 1.3.1:
 - Allow the Growatt server to be configured
 
 Version 1.2.2:

@@ -35,10 +35,11 @@ module.exports = function(RED) {
 
       growatt = new api({server: url});
       serverUrl = url;
+      authenticated = false;
     }
 
     async function ensureLogin() {
-      
+
       ensureAPI();
 
       if (authenticated) {
