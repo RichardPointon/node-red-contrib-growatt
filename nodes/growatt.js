@@ -27,12 +27,12 @@ module.exports = function(RED) {
     async function ensureAPI() {
 
       const url = normalizeServer(node.confignode.server);
-      node.log("Growatt server: " + url);
-
+      
       if (growatt !== undefined && serverUrl === url) {
         return;
       }
 
+      node.log("Growatt server: " + url);
       growatt = new api({server: url});
       serverUrl = url;
       authenticated = false;
