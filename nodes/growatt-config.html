@@ -3,7 +3,8 @@
     category: 'config',
     color: '#5AC300',
     defaults: {
-      name: {value:"Growatt credentials"},
+      name: {value:"Growatt config"},
+      server: {value: "server.growatt.com"},
       username: {value:""}
     },
     credentials: {
@@ -13,8 +14,13 @@
     outputs: 0,
     outputLabels: [],
     icon: "font-awesome/fa-mobile",
+    oneditprepare: function() {
+      if (!this.server) {
+        $("#node-config-input-server").val("server.growatt.com");
+      }
+    },
     label: function() {
-        return this.name || "Growatt credentials";
+        return this.name || "Growatt config";
     }
   });
 </script>
@@ -23,6 +29,11 @@
   <div class="form-row">
     <label for="node-config-input-name"><i class="fa fa-tag"></i> <span data-i18n="growatt.label.name"></span></label>
     <input type="text" id="node-config-input-name" placeholder="Name">
+  </div>
+
+  <div class="form-row">
+    <label for="node-config-input-server"><i class="fa fa-server"></i> <span data-i18n="growatt.label.server"></span></label>
+    <input type="text" id="node-config-input-server">
   </div>
 
   <div class="form-row">
